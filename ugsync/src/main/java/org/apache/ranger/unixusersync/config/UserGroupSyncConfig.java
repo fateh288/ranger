@@ -180,6 +180,10 @@ public class UserGroupSyncConfig {
     private static final boolean DEFAULT_UGSYNC_SYNC_SOURCE_VALIDATION_ENABLED                   = true;
 
     private static final String SYNC_SOURCE                         = "ranger.usersync.sync.source";
+    private static final String SYNC_SOURCE_MULTI_ENABLED           = "ranger.usersync.sync.source.multi.enabled";
+    private static final String SYNC_SOURCE_MULTI_LIST              = "ranger.usersync.sync.source.multi.list";
+    private static final String SYNC_SOURCE_PARALLEL_ENABLED        = "ranger.usersync.sync.source.parallel.enabled";
+    private static final String SYNC_SOURCE_INTERVAL_PREFIX         = "ranger.usersync.sync.source.interval.";
     private static final String LGSYNC_PAGED_RESULTS_ENABLED        = "ranger.usersync.pagedresultsenabled";
     private static final String LGSYNC_PAGED_RESULTS_SIZE           = "ranger.usersync.pagedresultssize";
     private static final String UGSYNC_DELETES_ENABLED              = "ranger.usersync.deletes.enabled";
@@ -241,6 +245,10 @@ public class UserGroupSyncConfig {
 
     public Configuration getUserGroupConfig() {
         return userGroupConfig;
+    }
+
+    public Properties getProperties() {
+        return prop;
     }
 
     public String getUserSyncFileSource() {
@@ -470,10 +478,170 @@ public class UserGroupSyncConfig {
     }
 
     public UserGroupSource getUserGroupSource() throws Throwable {
+        if (isMultiSyncSourceEnabled()) {
+            return getUserGroupSourceMulti();
+        }
+
         String                 className     = getUserGroupSourceClassName();
         Class<UserGroupSource> ugSourceClass = (Class<UserGroupSource>) Class.forName(className);
 
         return ugSourceClass.newInstance();
+    }
+
+    public boolean isMultiSyncSourceEnabled() {
+        String val = prop.getProperty(SYNC_SOURCE_MULTI_ENABLED);
+
+        return val != null && val.trim().equalsIgnoreCase("true");
+    }
+
+    public boolean isParallelSyncEnabled() {
+        String val = prop.getProperty(SYNC_SOURCE_PARALLEL_ENABLED);
+
+        return val != null && val.trim().equalsIgnoreCase("true");
+    }
+
+    public long getSyncIntervalForSource(String sourceName) {
+        // Check for source-specific interval
+        String key = SYNC_SOURCE_INTERVAL_PREFIX + sourceName;
+        String val = prop.getProperty(key);
+
+        if (val != null && !val.trim().isEmpty()) {
+            try {
+                return Long.parseLong(val.trim());
+            } catch (NumberFormatException e) {
+                LOG.warn("Invalid sync interval for source {}: {}, using default", sourceName, val);
+            }
+        }
+
+        // Fall back to default sync interval
+        try {
+            return getSleepTimeInMillisBetweenCycle();
+        } catch (Throwable t) {
+            LOG.warn("Failed to get default sync interval, using 60 seconds", t);
+            return 60_000L; // 1 minute default
+        }
+    }
+
+    public List<String> getMultiSyncSources() {
+        List<String> syncSources = new ArrayList<>();
+        String       val         = prop.getProperty(SYNC_SOURCE_MULTI_LIST);
+
+        if (val != null && !val.trim().isEmpty()) {
+            String[] sources = val.split(",");
+
+            for (String source : sources) {
+                String trimmedSource = source.trim();
+
+                if (!trimmedSource.isEmpty()) {
+                    syncSources.add(trimmedSource);
+                }
+            }
+        }
+
+        return syncSources;
+    }
+
+    private UserGroupSource getUserGroupSourceMulti() throws Throwable {
+        List<String> syncSources = getMultiSyncSources();
+
+        if (syncSources.isEmpty()) {
+            throw new Exception("Multi-sync source is enabled but no sources are specified in " + SYNC_SOURCE_MULTI_LIST);
+        }
+
+        boolean parallelEnabled = isParallelSyncEnabled();
+
+        LOG.info("Configuring multi-sync source with: {} (parallel: {})", syncSources, parallelEnabled);
+
+        if (parallelEnabled) {
+            return createParallelCompositeSource(syncSources);
+        } else {
+            return createSequentialCompositeSource(syncSources);
+        }
+    }
+
+    private UserGroupSource createParallelCompositeSource(List<String> syncSources) throws Exception {
+        org.apache.ranger.usergroupsync.ParallelCompositeUserGroupSource compositeSource =
+                new org.apache.ranger.usergroupsync.ParallelCompositeUserGroupSource();
+
+        for (String syncSource : syncSources) {
+            UserGroupSource source       = createSourceForType(syncSource);
+            long            syncInterval = getSyncIntervalForSource(syncSource);
+
+            LOG.info("Adding parallel source: {} ({}) with interval: {}ms",
+                    syncSource, source.getClass().getName(), syncInterval);
+
+            compositeSource.addSource(syncSource, source, syncInterval);
+        }
+
+        return compositeSource;
+    }
+
+    private UserGroupSource createSequentialCompositeSource(List<String> syncSources) throws Exception {
+        org.apache.ranger.usergroupsync.CompositeUserGroupSource compositeSource =
+                new org.apache.ranger.usergroupsync.CompositeUserGroupSource();
+
+        for (String syncSource : syncSources) {
+            UserGroupSource source = createSourceForType(syncSource);
+
+            LOG.info("Adding sequential source: {} ({})", syncSource, source.getClass().getName());
+
+            compositeSource.addSource(source);
+        }
+
+        return compositeSource;
+    }
+
+    private UserGroupSource createSourceForType(String syncSource) throws Exception {
+        String trimmedSource = syncSource.trim();
+
+        // Check if it's an indexed LDAP source (e.g., ldap.1, ldap.2)
+        if (trimmedSource.toLowerCase().startsWith("ldap.")) {
+            return createIndexedLdapSource(trimmedSource);
+        }
+
+        // Handle non-indexed sources
+        String className = getSourceClassForType(trimmedSource);
+
+        Class<UserGroupSource> ugSourceClass = (Class<UserGroupSource>) Class.forName(className);
+
+        return ugSourceClass.newInstance();
+    }
+
+    private UserGroupSource createIndexedLdapSource(String sourceSpec) throws Exception {
+        // Extract the index from "ldap.1", "ldap.2", etc.
+        String[] parts = sourceSpec.split("\\.");
+
+        if (parts.length != 2) {
+            throw new Exception("Invalid indexed LDAP source format: " + sourceSpec + ". Expected format: ldap.1, ldap.2, etc.");
+        }
+
+        try {
+            int index = Integer.parseInt(parts[1]);
+
+            if (index < 1) {
+                throw new Exception("LDAP source index must be >= 1, got: " + index);
+            }
+
+            // Create indexed LDAP source
+            Class<?> indexedLdapClass = Class.forName("org.apache.ranger.ldapusersync.process.IndexedLdapUserGroupBuilder");
+
+            return (UserGroupSource) indexedLdapClass.getConstructor(int.class).newInstance(index);
+        } catch (NumberFormatException e) {
+            throw new Exception("Invalid LDAP source index in: " + sourceSpec + ". Must be a number.");
+        }
+    }
+
+    private String getSourceClassForType(String syncSource) throws Exception {
+        String trimmedSource = syncSource.trim();
+
+        if (trimmedSource.equalsIgnoreCase("UNIX")) {
+            return UGSYNC_SOURCE_CLASS;
+        } else if (trimmedSource.equalsIgnoreCase("LDAP")) {
+            return LGSYNC_SOURCE_CLASS;
+        } else {
+            // Assume it's a fully qualified class name
+            return trimmedSource;
+        }
     }
 
     public UserGroupSink getUserGroupSink() throws Throwable {
@@ -1334,6 +1502,11 @@ public class UserGroupSyncConfig {
     }
 
     public String getCurrentSyncSource() throws Throwable {
+        if (isMultiSyncSourceEnabled()) {
+            List<String> sources = getMultiSyncSources();
+            return "Multi-Source: " + String.join(", ", sources);
+        }
+
         String currentSyncSource;
         String className = getUserGroupSource().getClass().getName();
 

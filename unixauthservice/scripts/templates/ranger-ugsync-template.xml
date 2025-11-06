@@ -186,6 +186,14 @@
 		<value></value>
 	</property>
 	<property>
+		<name>ranger.usersync.sync.source.multi.enabled</name>
+		<value></value>
+	</property>
+	<property>
+		<name>ranger.usersync.sync.source.multi.list</name>
+		<value></value>
+	</property>
+	<property>
 		<name>ranger.usersync.ldap.referral</name>
 		<value></value>
 	</property>

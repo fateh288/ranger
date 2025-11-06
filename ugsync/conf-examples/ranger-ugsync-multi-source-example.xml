@@ -1,0 +1,298 @@
+<?xml version="1.0"?>
+<!--
+  Licensed to the Apache Software Foundation (ASF) under one or more
+  contributor license agreements.  See the NOTICE file distributed with
+  this work for additional information regarding copyright ownership.
+  The ASF licenses this file to You under the Apache License, Version 2.0
+  (the "License"); you may not use this file except in compliance with
+  the License.  You may obtain a copy of the License at
+
+      http://www.apache.org/licenses/LICENSE-2.0
+
+  Unless required by applicable law or agreed to in writing, software
+  distributed under the License is distributed on an "AS IS" BASIS,
+  WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+  See the License for the specific language governing permissions and
+  limitations under the License.
+-->
+<?xml-stylesheet type="text/xsl" href="configuration.xsl"?>
+
+<!-- 
+  Example configuration for multiple sync sources in Apache Ranger UserSync.
+  This example demonstrates syncing from both Unix and LDAP sources simultaneously.
+  
+  To use this configuration:
+  1. Copy this file to your Ranger UserSync conf directory
+  2. Rename it to ranger-ugsync-site.xml (or merge with existing configuration)
+  3. Update the property values according to your environment
+  4. Restart Ranger UserSync service
+-->
+
+<configuration xmlns:xi="http://www.w3.org/2001/XInclude">
+
+  <!-- ========================================== -->
+  <!-- General UserSync Settings                  -->
+  <!-- ========================================== -->
+  
+  <property>
+    <name>ranger.usersync.enabled</name>
+    <value>true</value>
+    <description>Enable UserSync service</description>
+  </property>
+
+  <property>
+    <name>ranger.usersync.policymanager.baseURL</name>
+    <value>http://localhost:6080</value>
+    <description>URL of the Ranger Admin server</description>
+  </property>
+
+  <property>
+    <name>ranger.usersync.policymanager.maxrecordsperapicall</name>
+    <value>1000</value>
+    <description>Maximum number of records to send per API call</description>
+  </property>
+
+  <property>
+    <name>ranger.usersync.sleeptimeinmillisbetweensynccycle</name>
+    <value>60000</value>
+    <description>Sleep time in milliseconds between sync cycles (60 seconds)</description>
+  </property>
+
+  <!-- ========================================== -->
+  <!-- Multiple Sync Source Configuration         -->
+  <!-- ========================================== -->
+  
+  <property>
+    <name>ranger.usersync.sync.source.multi.enabled</name>
+    <value>true</value>
+    <description>Enable multiple sync sources. Set to false to use single source mode.</description>
+  </property>
+
+  <property>
+    <name>ranger.usersync.sync.source.multi.list</name>
+    <value>unix,ldap</value>
+    <description>
+      Comma-separated list of sync sources to use.
+      Supported values: unix, ldap, or fully qualified class names.
+      Example: unix,ldap
+    </description>
+  </property>
+
+  <!-- 
+    Note: If ranger.usersync.sync.source.multi.enabled is false,
+    this property will be used instead:
+  -->
+  <property>
+    <name>ranger.usersync.sync.source</name>
+    <value>unix</value>
+    <description>Single sync source (used only when multi-source is disabled)</description>
+  </property>
+
+  <!-- ========================================== -->
+  <!-- Unix Sync Source Configuration             -->
+  <!-- ========================================== -->
+  
+  <property>
+    <name>ranger.usersync.unix.minUserId</name>
+    <value>500</value>
+    <description>Minimum Unix user ID to sync (avoid system users)</description>
+  </property>
+
+  <property>
+    <name>ranger.usersync.unix.minGroupId</name>
+    <value>500</value>
+    <description>Minimum Unix group ID to sync (avoid system groups)</description>
+  </property>
+
+  <property>
+    <name>ranger.usersync.unix.password.file</name>
+    <value>/etc/passwd</value>
+    <description>Unix password file path</description>
+  </property>
+
+  <property>
+    <name>ranger.usersync.unix.group.file</name>
+    <value>/etc/group</value>
+    <description>Unix group file path</description>
+  </property>
+
+  <!-- ========================================== -->
+  <!-- LDAP Sync Source Configuration             -->
+  <!-- ========================================== -->
+  
+  <property>
+    <name>ranger.usersync.ldap.url</name>
+    <value>ldap://localhost:389</value>
+    <description>LDAP server URL</description>
+  </property>
+
+  <property>
+    <name>ranger.usersync.ldap.binddn</name>
+    <value>cn=admin,dc=example,dc=com</value>
+    <description>LDAP bind DN for authentication</description>
+  </property>
+
+  <property>
+    <name>ranger.usersync.ldap.ldapbindpassword</name>
+    <value>admin-password</value>
+    <description>LDAP bind password (consider using credential store)</description>
+  </property>
+
+  <property>
+    <name>ranger.usersync.ldap.searchBase</name>
+    <value>dc=example,dc=com</value>
+    <description>LDAP search base DN</description>
+  </property>
+
+  <property>
+    <name>ranger.usersync.ldap.user.searchbase</name>
+    <value>ou=users,dc=example,dc=com</value>
+    <description>LDAP user search base DN</description>
+  </property>
+
+  <property>
+    <name>ranger.usersync.ldap.user.searchscope</name>
+    <value>sub</value>
+    <description>LDAP user search scope (base, one, or sub)</description>
+  </property>
+
+  <property>
+    <name>ranger.usersync.ldap.user.objectclass</name>
+    <value>person</value>
+    <description>LDAP user object class</description>
+  </property>
+
+  <property>
+    <name>ranger.usersync.ldap.user.searchfilter</name>
+    <value></value>
+    <description>Additional LDAP user search filter (optional)</description>
+  </property>
+
+  <property>
+    <name>ranger.usersync.ldap.user.nameattribute</name>
+    <value>cn</value>
+    <description>LDAP attribute to use as username</description>
+  </property>
+
+  <property>
+    <name>ranger.usersync.ldap.user.groupnameattribute</name>
+    <value>memberof,ismemberof</value>
+    <description>LDAP attributes that contain group membership</description>
+  </property>
+
+  <property>
+    <name>ranger.usersync.group.searchbase</name>
+    <value>ou=groups,dc=example,dc=com</value>
+    <description>LDAP group search base DN</description>
+  </property>
+
+  <property>
+    <name>ranger.usersync.group.searchscope</name>
+    <value>sub</value>
+    <description>LDAP group search scope (base, one, or sub)</description>
+  </property>
+
+  <property>
+    <name>ranger.usersync.group.objectclass</name>
+    <value>groupofnames</value>
+    <description>LDAP group object class</description>
+  </property>
+
+  <property>
+    <name>ranger.usersync.group.searchfilter</name>
+    <value></value>
+    <description>Additional LDAP group search filter (optional)</description>
+  </property>
+
+  <property>
+    <name>ranger.usersync.group.nameattribute</name>
+    <value>cn</value>
+    <description>LDAP attribute to use as group name</description>
+  </property>
+
+  <property>
+    <name>ranger.usersync.group.memberattributename</name>
+    <value>member</value>
+    <description>LDAP attribute that contains group members</description>
+  </property>
+
+  <property>
+    <name>ranger.usersync.group.searchenabled</name>
+    <value>true</value>
+    <description>Enable LDAP group search</description>
+  </property>
+
+  <property>
+    <name>ranger.usersync.user.searchenabled</name>
+    <value>true</value>
+    <description>Enable LDAP user search</description>
+  </property>
+
+  <property>
+    <name>ranger.usersync.group.search.first.enabled</name>
+    <value>false</value>
+    <description>Search groups first, then users</description>
+  </property>
+
+  <property>
+    <name>ranger.usersync.ldap.deltasync</name>
+    <value>false</value>
+    <description>Enable LDAP delta sync (incremental sync)</description>
+  </property>
+
+  <property>
+    <name>ranger.usersync.pagedresultsenabled</name>
+    <value>true</value>
+    <description>Enable LDAP paged results</description>
+  </property>
+
+  <property>
+    <name>ranger.usersync.pagedresultssize</name>
+    <value>500</value>
+    <description>LDAP paged results page size</description>
+  </property>
+
+  <!-- ========================================== -->
+  <!-- Case Conversion Settings                   -->
+  <!-- ========================================== -->
+  
+  <property>
+    <name>ranger.usersync.ldap.username.caseconversion</name>
+    <value>lower</value>
+    <description>Convert usernames to lower/upper case, or none</description>
+  </property>
+
+  <property>
+    <name>ranger.usersync.ldap.groupname.caseconversion</name>
+    <value>lower</value>
+    <description>Convert group names to lower/upper case, or none</description>
+  </property>
+
+  <!-- ========================================== -->
+  <!-- SSL/TLS Settings                           -->
+  <!-- ========================================== -->
+  
+  <property>
+    <name>ranger.usersync.ldap.starttls</name>
+    <value>false</value>
+    <description>Enable STARTTLS for LDAP connection</description>
+  </property>
+
+  <!-- ========================================== -->
+  <!-- Advanced Settings                          -->
+  <!-- ========================================== -->
+  
+  <property>
+    <name>ranger.usersync.name.validation.enabled</name>
+    <value>false</value>
+    <description>Enable username/group name validation</description>
+  </property>
+
+  <property>
+    <name>ranger.usersync.syncsource.validation.enabled</name>
+    <value>true</value>
+    <description>Enable sync source validation</description>
+  </property>
+
+</configuration>
+

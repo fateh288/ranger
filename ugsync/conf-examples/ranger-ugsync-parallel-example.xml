@@ -1,0 +1,208 @@
+<?xml version="1.0"?>
+<!--
+  Licensed to the Apache Software Foundation (ASF) under one or more
+  contributor license agreements.  See the NOTICE file distributed with
+  this work for additional information regarding copyright ownership.
+  The ASF licenses this file to You under the Apache License, Version 2.0
+  (the "License"); you may not use this file except in compliance with
+  the License.  You may obtain a copy of the License at
+
+      http://www.apache.org/licenses/LICENSE-2.0
+
+  Unless required by applicable law or agreed to in writing, software
+  distributed under the License is distributed on an "AS IS" BASIS,
+  WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+  See the License for the specific language governing permissions and
+  limitations under the License.
+-->
+<?xml-stylesheet type="text/xsl" href="configuration.xsl"?>
+
+<!-- 
+  Example configuration for PARALLEL multi-source sync with per-source intervals.
+  
+  This configuration demonstrates:
+  1. Enabling parallel execution (each source runs in its own thread)
+  2. Per-source sync intervals (each source can have different frequency)
+  3. Syncing from Unix + 2 LDAP sources simultaneously
+  
+  Benefits of parallel execution:
+  - Each source syncs independently in its own thread
+  - Faster overall sync (sources run in parallel, not sequentially)
+  - Per-source intervals (e.g., Unix every 5 min, LDAP every 1 hour)
+  - One slow source doesn't delay others
+-->
+
+<configuration xmlns:xi="http://www.w3.org/2001/XInclude">
+
+  <!-- ========================================== -->
+  <!-- General UserSync Settings                  -->
+  <!-- ========================================== -->
+  
+  <property>
+    <name>ranger.usersync.enabled</name>
+    <value>true</value>
+  </property>
+
+  <property>
+    <name>ranger.usersync.policymanager.baseURL</name>
+    <value>http://localhost:6080</value>
+  </property>
+
+  <!-- ========================================== -->
+  <!-- Enable Multi-Source with PARALLEL Mode    -->
+  <!-- ========================================== -->
+  
+  <property>
+    <name>ranger.usersync.sync.source.multi.enabled</name>
+    <value>true</value>
+    <description>Enable multiple sync sources</description>
+  </property>
+
+  <property>
+    <name>ranger.usersync.sync.source.parallel.enabled</name>
+    <value>true</value>
+    <description>Enable parallel execution - each source runs in its own thread</description>
+  </property>
+
+  <property>
+    <name>ranger.usersync.sync.source.multi.list</name>
+    <value>unix,ldap.1,ldap.2</value>
+    <description>Sources to sync from</description>
+  </property>
+
+  <!-- ========================================== -->
+  <!-- Per-Source Sync Intervals                  -->
+  <!-- ========================================== -->
+  
+  <!-- Unix: Sync every 5 minutes (300,000 ms) -->
+  <property>
+    <name>ranger.usersync.sync.source.interval.unix</name>
+    <value>300000</value>
+    <description>Unix sync interval: 5 minutes</description>
+  </property>
+
+  <!-- LDAP Source 1: Sync every 1 hour (3,600,000 ms) -->
+  <property>
+    <name>ranger.usersync.sync.source.interval.ldap.1</name>
+    <value>3600000</value>
+    <description>LDAP source 1 sync interval: 1 hour</description>
+  </property>
+
+  <!-- LDAP Source 2: Sync every 2 hours (7,200,000 ms) -->
+  <property>
+    <name>ranger.usersync.sync.source.interval.ldap.2</name>
+    <value>7200000</value>
+    <description>LDAP source 2 sync interval: 2 hours</description>
+  </property>
+
+  <!-- ========================================== -->
+  <!-- Unix Source Configuration                  -->
+  <!-- ========================================== -->
+  
+  <property>
+    <name>ranger.usersync.unix.minUserId</name>
+    <value>1000</value>
+  </property>
+
+  <property>
+    <name>ranger.usersync.unix.minGroupId</name>
+    <value>1000</value>
+  </property>
+
+  <!-- ========================================== -->
+  <!-- LDAP Source 1 Configuration                -->
+  <!-- (Primary Domain - Frequent sync)           -->
+  <!-- ========================================== -->
+  
+  <property>
+    <name>ranger.usersync.ldap.1.url</name>
+    <value>ldap://primary-dc.company.com:389</value>
+  </property>
+
+  <property>
+    <name>ranger.usersync.ldap.1.binddn</name>
+    <value>cn=ranger,ou=service-accounts,dc=company,dc=com</value>
+  </property>
+
+  <property>
+    <name>ranger.usersync.ldap.1.ldapbindpassword</name>
+    <value>primary-password</value>
+  </property>
+
+  <property>
+    <name>ranger.usersync.ldap.1.user.searchbase</name>
+    <value>ou=users,dc=company,dc=com</value>
+  </property>
+
+  <property>
+    <name>ranger.usersync.ldap.1.user.nameattribute</name>
+    <value>sAMAccountName</value>
+  </property>
+
+  <property>
+    <name>ranger.usersync.ldap.1.user.objectclass</name>
+    <value>person</value>
+  </property>
+
+  <!-- ========================================== -->
+  <!-- LDAP Source 2 Configuration                -->
+  <!-- (Secondary Domain - Less frequent sync)    -->
+  <!-- ========================================== -->
+  
+  <property>
+    <name>ranger.usersync.ldap.2.url</name>
+    <value>ldap://secondary-dc.company.com:389</value>
+  </property>
+
+  <property>
+    <name>ranger.usersync.ldap.2.binddn</name>
+    <value>cn=ranger,ou=service-accounts,dc=secondary,dc=com</value>
+  </property>
+
+  <property>
+    <name>ranger.usersync.ldap.2.ldapbindpassword</name>
+    <value>secondary-password</value>
+  </property>
+
+  <property>
+    <name>ranger.usersync.ldap.2.user.searchbase</name>
+    <value>ou=users,dc=secondary,dc=com</value>
+  </property>
+
+  <property>
+    <name>ranger.usersync.ldap.2.user.nameattribute</name>
+    <value>uid</value>
+  </property>
+
+  <property>
+    <name>ranger.usersync.ldap.2.user.objectclass</name>
+    <value>inetOrgPerson</value>
+  </property>
+
+  <!-- ========================================== -->
+  <!-- Common LDAP Settings                       -->
+  <!-- ========================================== -->
+  
+  <property>
+    <name>ranger.usersync.group.searchenabled</name>
+    <value>true</value>
+  </property>
+
+  <property>
+    <name>ranger.usersync.user.searchenabled</name>
+    <value>true</value>
+  </property>
+
+  <property>
+    <name>ranger.usersync.pagedresultsenabled</name>
+    <value>true</value>
+  </property>
+
+  <property>
+    <name>ranger.usersync.pagedresultssize</name>
+    <value>500</value>
+  </property>
+
+</configuration>
+
+
